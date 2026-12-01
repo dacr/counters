@@ -40,6 +40,7 @@
           mkdir -p $out
           tar xf target/universal/counters.tgz --directory $out
           makeWrapper $out/bin/counters $out/bin/nix-counters \
+            --prefix JAVA_OPTS " " "-XX:+UseCompactObjectHeaders" \
             --set PATH ${pkgs.lib.makeBinPath [
               pkgs.gnused
               pkgs.gawk
