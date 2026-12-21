@@ -19,7 +19,7 @@ import counters.ServiceDependencies
 import counters.api.{ApiEndpoints, ApiFailure, CounterValue, ServiceInfo, UserToken}
 import counters.dependencies.countersengine.GroupDeleteOutcome
 import counters.model.*
-import counters.tools.DateTimeTools
+import counters.tools.{DateTimeTools, RegistrationLimiter}
 import org.slf4j.LoggerFactory
 
 import java.util.UUID
@@ -33,6 +33,7 @@ case class CountersRouting(dependencies: ServiceDependencies) extends Routing wi
   private val mailer = dependencies.mailer
   private val meta   = dependencies.config.counters.metaInfo
   private val emails = UserEmails(dependencies.config.counters)
+  private val limiter = RegistrationLimiter(dependencies.config.counters.behavior.registrationLimits)
 
   private val serviceInfo = ServiceInfo(
     instanceUUID = UUID.randomUUID(),
@@ -47,6 +48,7 @@ case class CountersRouting(dependencies: ServiceDependencies) extends Routing wi
   private val notPublicIncrement   = ApiFailure.unauthorized("an API token is required to increment this counter")
   private val notFound             = ApiFailure.notFound("group or counter not found")
   private val groupNotFound        = ApiFailure.notFound("group not found")
+  private val tooManyRegistrations = ApiFailure.tooMany("too many registrations, try again later")
   private val defaultGroupDeletion = ApiFailure.conflict("the user default group can't be deleted")
 
   private def authenticate(token: String): Future[Either[ApiFailure, User]] =
@@ -77,6 +79,9 @@ case class CountersRouting(dependencies: ServiceDependencies) extends Routing wi
   private val userRegister = ApiEndpoints.userRegister.serverLogic[Future] { (request, origin) =>
     registerInputsCheck(request.name, request.email) match {
       case Some(failure) => Future.successful(Left(failure))
+      case None if !limiter.tryAcquire(origin.ipAddress) =>
+        logger.warn(s"Registration refused, too many of them, from ${origin.ipAddress.getOrElse("unknown")}")
+        Future.successful(Left(tooManyRegistrations))
       case None          =>
         engine.userRegister(UserCreateInputs(request.name.trim, request.email, Some(origin))).flatMap {
           case None             => Future.successful(Left(ApiFailure.conflict("email address already used")))

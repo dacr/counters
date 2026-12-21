@@ -74,6 +74,7 @@ object ApiFailure {
   def forbidden(message: String): ApiFailure    = ApiFailure(StatusCode.Forbidden, ApiError(message))
   def badRequest(message: String): ApiFailure   = ApiFailure(StatusCode.BadRequest, ApiError(message))
   def unavailable(message: String): ApiFailure  = ApiFailure(StatusCode.ServiceUnavailable, ApiError(message))
+  def tooMany(message: String): ApiFailure      = ApiFailure(StatusCode.TooManyRequests, ApiError(message))
 }
 
 @description("User registration request")

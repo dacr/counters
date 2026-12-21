@@ -38,7 +38,7 @@ class ServiceTest extends AsyncWordSpec with should.Matchers with ScalatestRoute
 
   val directory    = Files.createTempDirectory("counters-service-test").toFile
   val config       = ServiceConfig()
-  val fsConfig     = config.copy(counters = config.counters.copy(behavior = Behavior(FileSystemStorageConfig(directory.getPath))))
+  val fsConfig     = config.copy(counters = config.counters.copy(behavior = Behavior(FileSystemStorageConfig(directory.getPath), registrationLimits = RegistrationLimitsConfig(1000, 1000))))
   val storage      = new BasicCountersFileSystemStorage(fsConfig)
   val engine       = new StandardCountersEngine(fsConfig, storage)
   val mailer       = new TestMailer()
@@ -215,6 +215,20 @@ class ServiceTest extends AsyncWordSpec with should.Matchers with ScalatestRoute
         status shouldBe StatusCodes.Conflict
         readFromString[ApiError](responseAs[String]) shouldBe ApiError("email address already used")
       }
+    }
+    "Limit the registrations of a client, whatever the X-Forwarded-For header it sends" in {
+      val limited = fsConfig.copy(counters = fsConfig.counters.copy(behavior = fsConfig.counters.behavior.copy(registrationLimits = RegistrationLimitsConfig(2, 100))))
+      val limitedRoutes = ServiceRoutes(new ServiceDependencies(limited, engine, mailer)).routes
+      def register(client: String, forged: String) = {
+        val email = uniqueEmail("john")
+        val status = Post("/api/user", json(s"""{"name":"john","email":"$email"}"""))
+          .withHeaders(RawHeader("X-Forwarded-For", s"$forged, $client"), RawHeader("X-Real-IP", client)) ~> limitedRoutes ~> check(response.status)
+        (status, mailer.sentTo(email).size)
+      }
+      register("10.1.1.1", "1.1.1.1") shouldBe (StatusCodes.OK, 1)
+      register("10.1.1.1", "1.1.1.2") shouldBe (StatusCodes.OK, 1)
+      register("10.1.1.1", "1.1.1.3") shouldBe (StatusCodes.TooManyRequests, 0)
+      register("10.1.1.2", "1.1.1.3") shouldBe (StatusCodes.OK, 1)
     }
     "Drop rejected registrations" in {
       val email        = uniqueEmail("spammer")

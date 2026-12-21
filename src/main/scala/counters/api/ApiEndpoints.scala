@@ -63,14 +63,15 @@ object ApiEndpoints {
     )
   }
 
-  /** Client IP address without port, unlike tapir's clientIp which may return the raw Remote-Address header value */
+  /** Client IP address without port, unlike tapir's clientIp which may return the raw Remote-Address header value. X-Real-Ip first :
+    * the reverse proxy sets it, while it only completes the X-Forwarded-For sent by the client, whose first address can be forged.
+    */
   private val clientAddress: EndpointInput[Option[String]] =
     extractFromRequest { request =>
       request
-        .header(HeaderNames.XForwardedFor)
-        .flatMap(_.split(",").headOption)
+        .header("X-Real-Ip")
         .map(_.trim)
-        .orElse(request.header("X-Real-Ip"))
+        .orElse(request.header(HeaderNames.XForwardedFor).flatMap(_.split(",").headOption).map(_.trim))
         .orElse(request.connectionInfo.remote.flatMap(remote => Option(remote.getAddress)).map(_.getHostAddress))
     }
 
@@ -148,6 +149,7 @@ object ApiEndpoints {
         failures(
           StatusCode.BadRequest         -> "invalid user name or email address",
           StatusCode.Conflict           -> "email address already used",
+          StatusCode.TooManyRequests    -> "too many registrations, try again later",
           StatusCode.ServiceUnavailable -> "the validation email couldn't be sent, the registration has been cancelled"
         )
       )

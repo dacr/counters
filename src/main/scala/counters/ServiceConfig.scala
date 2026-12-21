@@ -52,9 +52,16 @@ case class FileSystemStorageConfig(
   path: String
 ) derives ConfigReader
 
+/** Registrations over the last 24 hours, a client is an IPv4 address or an IPv6 /64 network */
+case class RegistrationLimitsConfig(
+  perClientPerDay: Int = 5,
+  perDay: Int = 100
+) derives ConfigReader
+
 case class Behavior(
   fileSystemStorage: FileSystemStorageConfig,
-  emailValidationDelay: FiniteDuration = 48.hours
+  emailValidationDelay: FiniteDuration = 48.hours,
+  registrationLimits: RegistrationLimitsConfig = RegistrationLimitsConfig()
 ) derives ConfigReader
 
 case class SmtpConfig(

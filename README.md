@@ -64,6 +64,8 @@ scala-cli --dep fr.janalyse::counters:1.0.6 -e 'counters.Main.main(args)'
 | COUNTERS_URL                    | How this service is known from outside, used in emailed links       | "http://127.0.0.1:8080" |
 | COUNTERS_STORE_PATH             | Where data is stored                                                | "/tmp/counters-data"    |
 | COUNTERS_EMAIL_VALIDATION_DELAY | How long a registration waits for its email validation              | 48h                     |
+| COUNTERS_REGISTRATIONS_PER_CLIENT_PER_DAY | Registrations accepted from a client (IPv4 address or IPv6 /64) over 24h | 5               |
+| COUNTERS_REGISTRATIONS_PER_DAY  | Registrations accepted over 24h, all clients together               | 100                     |
 | COUNTERS_MAIL_FROM              | Sender of the emails, such as the registration validation           | "counters@localhost"    |
 | COUNTERS_MAIL_REPLY_TO          | Reply-To of the emails                                              |                         |
 | COUNTERS_MAIL_APPROVER          | Who receives the registrations approval requests                    | COUNTERS_MAIL_FROM      |
